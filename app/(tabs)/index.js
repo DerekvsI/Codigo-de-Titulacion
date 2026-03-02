@@ -6,7 +6,7 @@ import {
 import { datosChat } from './cerebro';
 
 // --- CONFIGURACIÓN ---
-const API_URL = 'http://192.168.100.9:3000';
+const API_URL = 'http://asistentemovillocal-production.up.railway.app';
 
 const normalizar = (texto) => texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s+]/gi, "");
 
