@@ -1,231 +1,632 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
+
+import AdminPanel from '../../components/AdminPanel';
+import ChatScreen from '../../components/ChatScreen';
+import LoginScreen from '../../components/LoginScreen';
+import RegistroScreen from '../../components/RegistroScreen';
+import TemasScreen from '../../components/TemasScreen.js';
+
+import { datosChat } from '../../data/cerebro';
+
 import {
-  StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList,
-  KeyboardAvoidingView, Platform, SafeAreaView, ImageBackground, ScrollView, Alert
-} from 'react-native';
-import { datosChat } from './cerebro';
+  API_URL,
+  iniciarSesionAPI,
+  obtenerTemasAPI,
+  obtenerUsuariosAPI,
+  registrarUsuarioAPI
+} from '../../services/api';
 
-// --- CONFIGURACIÓN ---
-const API_URL = 'http://asistentemovillocal-production.up.railway.app';
-
-const normalizar = (texto) => texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s+]/gi, "");
-
-const CajaDeCodigo = ({ titulo, codigo, explicacion }) => (
-  <View style={styles.bloqueCodigo}>
-    <View style={styles.pestanaCodigo}><Text style={styles.tituloCodigo}>{titulo}</Text></View>
-    <View style={styles.cajaNegra}><Text style={styles.textoCodigo}>{codigo}</Text></View>
-    {explicacion && (<View style={styles.notaPie}><Text style={styles.explicacionCodigo}>{explicacion}</Text></View>)}
-  </View>
-);
-
-// --- COMPONENTE: PANEL DE ADMINISTRADOR ---
-const AdminPanel = ({ usuarios, alCerrar, alEliminar, alAgregar }) => (
-  <SafeAreaView style={styles.chatOverlay}>
-    <View style={styles.headerChatLargo}>
-      <View><Text style={styles.tituloAppHeader}>PANEL DE CONTROL</Text><Text style={styles.subtituloAppHeader}>GESTIÓN DE USUARIOS</Text></View>
-      <TouchableOpacity onPress={alCerrar} style={styles.btnCerrarSesion}><Text style={styles.btnCerrarSesionTexto}>VOLVER</Text></TouchableOpacity>
-    </View>
-    <View style={{ flex: 1, padding: 20 }}>
-      <FlatList data={usuarios} extraData={usuarios} keyExtractor={(item) => item.matricula.toString()} renderItem={({ item }) => (
-        <View style={styles.itemUsuario}>
-          <View><Text style={{ color: '#fff', fontWeight: 'bold' }}>{item.nombre} {item.apellido}</Text><Text style={{ color: '#38bdf8', fontSize: 12 }}>{item.rol?.toUpperCase()} - MAT: {item.matricula}</Text></View>
-          <TouchableOpacity onPress={() => alEliminar(item.matricula)} style={styles.btnEliminar}><Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>BORRAR</Text></TouchableOpacity>
-        </View>
-      )} />
-      <TouchableOpacity style={styles.btnAzulNeon} onPress={alAgregar}><Text style={styles.btnTextoBlanco}>+ REGISTRAR NUEVO</Text></TouchableOpacity>
-    </View>
-  </SafeAreaView>
-);
-
-// --- COMPONENTE: REGISTRO ---
-const RegistroScreen = ({ alRegistrar, irALogin }) => {
-  const [rol, setRol] = useState('alumno');
-  const [form, setForm] = useState({ nombre: '', apellido: '', materia: '', semestre: '', matricula: '', password: '' });
-  return (
-    <ImageBackground source={require('../../assets/images/fondo-servidores.jpg')} style={styles.fullBackground} blurRadius={3}>
-      <SafeAreaView style={styles.overlay}>
-        <ScrollView contentContainerStyle={styles.centerScroll}>
-          <Text style={styles.authMainTitle}>REGISTRO</Text>
-          <View style={styles.glassBoxRegistro}>
-            <View style={styles.rolSelectorNeon}>
-              <TouchableOpacity onPress={() => setRol('alumno')} style={[styles.rolBtn, rol === 'alumno' && styles.rolBtnActivo]}><Text style={styles.rolTexto}>Alumno</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => setRol('maestro')} style={[styles.rolBtn, rol === 'maestro' && styles.rolBtnActivo]}><Text style={styles.rolTexto}>Maestro</Text></TouchableOpacity>
-            </View>
-            <Text style={styles.labelInput}>Nombre</Text><TextInput style={styles.authInput} placeholder="Oscar" placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, nombre: t })} />
-            <Text style={styles.labelInput}>Primer Apellido</Text><TextInput style={styles.authInput} placeholder="Herrera" placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, apellido: t })} />
-            {rol === 'maestro' && (<><Text style={styles.labelInput}>Materia</Text><TextInput style={styles.authInput} placeholder="Ej: POO" placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, materia: t })} /></>)}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <View style={{ width: '48%' }}><Text style={styles.labelInput}>Semestre</Text><TextInput style={styles.authInput} placeholder="9" keyboardType="numeric" placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, semestre: t })} /></View>
-              <View style={{ width: '48%' }}><Text style={styles.labelInput}>Matrícula</Text><TextInput style={styles.authInput} placeholder="2021..." keyboardType="numeric" placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, matricula: t })} /></View>
-            </View>
-            <Text style={styles.labelInput}>Contraseña</Text><TextInput style={styles.authInput} placeholder="*****" secureTextEntry placeholderTextColor="#64748b" onChangeText={t => setForm({ ...form, password: t })} />
-            <TouchableOpacity style={styles.btnAzulNeon} onPress={() => alRegistrar({ ...form, rol })}><Text style={styles.btnTextoBlanco}>GUARDAR REGISTRO</Text></TouchableOpacity>
-            <TouchableOpacity onPress={irALogin} style={{ marginTop: 15 }}><Text style={styles.linkTexto}>Regresar al Login</Text></TouchableOpacity>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </ImageBackground>
-  );
+// Normaliza texto: minúsculas, sin acentos ni símbolos.
+const normalizar = (texto = '') => {
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w\s+]/gi, '')
+    .trim();
 };
 
-// --- COMPONENTE: LOGIN ---
-const LoginScreen = ({ alLogin, irARegistro }) => {
-  const [mat, setMat] = useState('');
-  const [pass, setPass] = useState('');
-  return (
-    <ImageBackground source={require('../../assets/images/fondo-servidores.jpg')} style={styles.fullBackground}>
-      <View style={styles.overlay}>
-        <View style={styles.heroLayout}>
-          <View style={styles.heroSide}>
-            <Text style={{ fontSize: 50 }}>🚀</Text>
-            <Text style={styles.heroTitulo}>IMPULSA TU CARRERA PROFESIONAL EN PROGRAMACIÓN</Text>
-            <Text style={styles.heroSub}>Domina los lenguajes que construyen el futuro.</Text>
-          </View>
-          <View style={styles.glassBoxLogin}>
-            <Text style={styles.authTituloLogin}>Acceso</Text>
-            <TextInput style={styles.authInput} placeholder="Matrícula" keyboardType="numeric" placeholderTextColor="#64748b" onChangeText={setMat} />
-            <TextInput style={[styles.authInput, { marginTop: 10 }]} placeholder="Contraseña" secureTextEntry placeholderTextColor="#64748b" onChangeText={setPass} />
-            <TouchableOpacity style={styles.btnFucsiaNeon} onPress={() => alLogin(mat, pass)}><Text style={styles.btnTextoBlanco}>¡SÍ, QUIERO ENTRAR!</Text></TouchableOpacity>
-            <TouchableOpacity onPress={irARegistro} style={{ marginTop: 20 }}><Text style={styles.linkTexto}>Regístrate aquí</Text></TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </ImageBackground>
-  );
+// Obtiene palabras clave tanto del cerebro.js como de MySQL.
+const obtenerPalabrasClave = (tema) => {
+  if (Array.isArray(tema.palabrasClave)) {
+    return tema.palabrasClave
+      .map((palabra) => normalizar(palabra))
+      .filter(Boolean);
+  }
+
+  if (typeof tema.palabras_clave === 'string') {
+    return tema.palabras_clave
+      .split(',')
+      .map((palabra) => normalizar(palabra))
+      .filter(Boolean);
+  }
+
+  return [];
 };
 
-// --- MAIN APP ---
 export default function MainApp() {
   const [vista, setVista] = useState('login');
   const [usuario, setUsuario] = useState(null);
-  const [baseUsuarios, setBaseUsuarios] = useState([]);
+
+  const [usuarios, setUsuarios] = useState([]);
+  const [temasBD, setTemasBD] = useState([]);
+
   const [mensaje, setMensaje] = useState('');
   const [chat, setChat] = useState([]);
-  const flatListRef = useRef(null);
+  const [categoriaActual, setCategoriaActual] = useState(null);
+
+  // =========================
+  // CARGAR USUARIOS
+  // =========================
 
   const cargarUsuarios = async () => {
-    try { const res = await fetch(`${API_URL}/usuarios`); const data = await res.json(); setBaseUsuarios(Array.isArray(data) ? data : []); } catch (e) { console.error(e); }
-  };
-
-  useEffect(() => { cargarUsuarios(); }, []);
-
-  const manejarRegistro = async (nuevoU) => {
     try {
-      const res = await fetch(`${API_URL}/usuarios`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(nuevoU) });
-      if (res.ok) {
-        Alert.alert("Éxito", "Usuario registrado");
-        await cargarUsuarios();
-        setVista(usuario?.rol === 'maestro' ? 'admin' : 'login');
-      } else Alert.alert("Error", "No se pudo registrar");
-    } catch (e) { Alert.alert("Error", "Servidor no responde"); }
+      const datos = await obtenerUsuariosAPI();
+
+      setUsuarios(
+        Array.isArray(datos)
+          ? datos
+          : []
+      );
+    } catch (error) {
+      console.error(
+        'Error al cargar usuarios:',
+        error
+      );
+    }
   };
 
-  const eliminarUsuario = async (mat) => {
-    await fetch(`${API_URL}/usuarios/${mat}`, { method: 'DELETE' });
-    await cargarUsuarios();
-  };
+  // =========================
+  // CARGAR TEMAS DE MYSQL
+  // =========================
 
-  const manejarLogin = async (m, p) => {
+  const cargarTemas = async () => {
     try {
-      const res = await fetch(`${API_URL}/login`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ matricula: m, password: p }) });
-      const data = await res.json();
-      if (res.ok) { 
-        setUsuario(data.user); 
-        setVista('chat'); 
-        setChat([{ id: 0, texto: `¡Bienvenido ${data.user.nombre}! Eres usuario ${data.user.rol}.`, esMio: false }]); 
+      const datos = await obtenerTemasAPI();
+
+      setTemasBD(
+        Array.isArray(datos)
+          ? datos
+          : []
+      );
+    } catch (error) {
+      console.error(
+        'Error al cargar temas:',
+        error
+      );
+
+      setTemasBD([]);
+    }
+  };
+
+  useEffect(() => {
+    cargarUsuarios();
+    cargarTemas();
+  }, []);
+
+  // =========================
+  // INICIAR SESIÓN
+  // =========================
+
+  const manejarLogin = async (
+    matricula,
+    password
+  ) => {
+    try {
+      const datos = await iniciarSesionAPI(
+        matricula,
+        password
+      );
+
+      setUsuario(datos.user);
+      setVista('chat');
+
+      setChat([
+        {
+          id: Date.now(),
+          texto:
+            `¡Bienvenido ${datos.user.nombre}! ` +
+            `Eres usuario ${datos.user.rol}.`,
+          esMio: false
+        }
+      ]);
+
+      await cargarTemas();
+    } catch (error) {
+      Alert.alert(
+        'No se pudo iniciar sesión',
+        error.message ||
+          'Matrícula o contraseña incorrectas.'
+      );
+
+      // Permite que LoginScreen quite el estado "Ingresando".
+      throw error;
+    }
+  };
+
+  // =========================
+  // REGISTRAR USUARIO
+  // =========================
+
+  const manejarRegistro = async (
+    nuevoUsuario
+  ) => {
+    try {
+      await registrarUsuarioAPI(
+        nuevoUsuario
+      );
+
+      Alert.alert(
+        'Registro exitoso',
+        'El usuario se registró correctamente.'
+      );
+
+      await cargarUsuarios();
+
+      setVista(
+        usuario?.rol === 'maestro'
+          ? 'admin'
+          : 'login'
+      );
+    } catch (error) {
+      Alert.alert(
+        'No se pudo registrar',
+        error.message ||
+          'Ocurrió un error al registrar.'
+      );
+
+      throw error;
+    }
+  };
+
+  // =========================
+  // ELIMINAR USUARIO
+  // =========================
+
+  const eliminarUsuario = async (
+    matricula
+  ) => {
+    try {
+      const respuesta = await fetch(
+        `${API_URL}/usuarios/${matricula}`,
+        {
+          method: 'DELETE'
+        }
+      );
+
+      let datos = {};
+
+      try {
+        datos = await respuesta.json();
+      } catch {
+        datos = {};
       }
-      else Alert.alert("Error", "Matrícula o contraseña incorrectos.");
-    } catch (e) { Alert.alert("Error", "Servidor no responde."); }
+
+      if (!respuesta.ok) {
+        throw new Error(
+          datos.error ||
+            'No fue posible eliminar el usuario.'
+        );
+      }
+
+      await cargarUsuarios();
+
+      Alert.alert(
+        'Usuario eliminado',
+        'El usuario fue eliminado correctamente.'
+      );
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        error.message
+      );
+    }
   };
 
-  const manejarEnvio = () => {
-    if (!mensaje.trim()) return;
-    const nMsg = { id: Date.now(), texto: mensaje, esMio: true };
-    const res = datosChat.find(item => item.palabrasClave.some(p => normalizar(mensaje).includes(normalizar(p))));
-    const botMsg = { id: Date.now() + 1, texto: res ? res.definicion : "Prueba con 'Java'.", esMio: false, codigos: res?.codigos };
-    setChat([...chat, nMsg, botMsg]);
+  // =========================
+  // CERRAR SESIÓN
+  // =========================
+
+  const cerrarSesion = () => {
+    setUsuario(null);
     setMensaje('');
+    setChat([]);
+    setCategoriaActual(null);
+    setVista('login');
   };
 
-  if (vista === 'registro') return <RegistroScreen alRegistrar={manejarRegistro} irALogin={() => setVista(usuario?.rol === 'maestro' ? 'admin' : 'login')} />;
-  if (vista === 'admin') return <AdminPanel usuarios={baseUsuarios} alCerrar={() => setVista('chat')} alEliminar={eliminarUsuario} alAgregar={() => setVista('registro')} />;
-  if (vista === 'login') return <LoginScreen alLogin={manejarLogin} irARegistro={() => setVista('registro')} />;
+  // =========================
+  // ENVIAR MENSAJE
+  // MYSQL PRIMERO
+  // CEREBRO.JS COMO RESPALDO
+  // =========================
+
+  const manejarEnvio = async () => {
+    if (!mensaje.trim()) {
+      return;
+    }
+
+    const mensajeOriginal =
+      mensaje.trim();
+
+    const textoNormalizado =
+      normalizar(mensajeOriginal);
+
+    const mensajeUsuario = {
+      id: Date.now(),
+      texto: mensajeOriginal,
+      esMio: true
+    };
+
+    setChat((anterior) => [
+      ...anterior,
+      mensajeUsuario
+    ]);
+
+    setMensaje('');
+
+    let respuestaBot = {
+      id: Date.now() + 1,
+      texto:
+        "No encontré ese término. " +
+        "Intenta escribir 'Java', 'Python', " +
+        "'C++', 'HTML' o 'temas'.",
+      esMio: false
+    };
+
+    // =================================
+    // 1. DETECTAR LENGUAJE
+    // =================================
+
+    const lenguaje = datosChat.find(
+      (item) => {
+        if (item.tipo !== 'concepto') {
+          return false;
+        }
+
+        return obtenerPalabrasClave(
+          item
+        ).some((palabra) =>
+          textoNormalizado.includes(
+            palabra
+          )
+        );
+      }
+    );
+
+    if (lenguaje) {
+      setCategoriaActual(
+        lenguaje.categoria
+      );
+
+      respuestaBot = {
+        ...lenguaje,
+        id: Date.now() + 1,
+        texto: lenguaje.definicion,
+        esMio: false
+      };
+
+      setChat((anterior) => [
+        ...anterior,
+        respuestaBot
+      ]);
+
+      return;
+    }
+
+    // =================================
+    // 2. MOSTRAR LISTA DE TEMAS
+    // =================================
+
+    if (
+      textoNormalizado.includes(
+        'temas'
+      )
+    ) {
+      if (!categoriaActual) {
+        respuestaBot = {
+          id: Date.now() + 1,
+          texto:
+            "Primero selecciona un lenguaje. " +
+            "Escribe 'Java', 'Python', " +
+            "'C++' o 'HTML'.",
+          esMio: false
+        };
+      } else {
+        const temasLocales =
+          datosChat.filter(
+            (item) =>
+              item.categoria ===
+                categoriaActual &&
+              item.tipo === 'tecnico'
+          );
+
+        const temasMySQL =
+          temasBD.filter(
+            (item) =>
+              normalizar(
+                item.categoria
+              ) ===
+              normalizar(
+                categoriaActual
+              )
+          );
+
+        const nombres = [
+          ...temasLocales.map(
+            (item) => item.nombre
+          ),
+          ...temasMySQL.map(
+            (item) => item.nombre
+          )
+        ];
+
+        const sinDuplicados = [
+          ...new Set(
+            nombres.filter(Boolean)
+          )
+        ];
+
+        respuestaBot = {
+          id: Date.now() + 1,
+          texto:
+            sinDuplicados.length > 0
+              ? `📚 Temas en ${categoriaActual.toUpperCase()}:\n\n` +
+                sinDuplicados
+                  .map(
+                    (nombre) =>
+                      `• ${nombre}`
+                  )
+                  .join('\n')
+              : `Todavía no hay temas registrados para ${categoriaActual}.`,
+          esMio: false
+        };
+      }
+
+      setChat((anterior) => [
+        ...anterior,
+        respuestaBot
+      ]);
+
+      return;
+    }
+
+    // =================================
+    // 3. BUSCAR PRIMERO EN MYSQL
+    // =================================
+
+    let temaMySQL = temasBD.find(
+      (tema) => {
+        const palabras =
+          obtenerPalabrasClave(tema);
+
+        const nombre = normalizar(
+          tema.nombre
+        );
+
+        const coincideTexto =
+          palabras.some((palabra) =>
+            textoNormalizado.includes(
+              palabra
+            )
+          ) ||
+          (
+            nombre &&
+            textoNormalizado.includes(
+              nombre
+            )
+          );
+
+        const coincideCategoria =
+          !categoriaActual ||
+          normalizar(
+            tema.categoria
+          ) ===
+            normalizar(
+              categoriaActual
+            );
+
+        return (
+          coincideTexto &&
+          coincideCategoria
+        );
+      }
+    );
+
+    // Si no existe en la categoría,
+    // intenta una búsqueda global.
+    if (!temaMySQL) {
+      temaMySQL = temasBD.find(
+        (tema) => {
+          const palabras =
+            obtenerPalabrasClave(
+              tema
+            );
+
+          const nombre = normalizar(
+            tema.nombre
+          );
+
+          return (
+            palabras.some(
+              (palabra) =>
+                textoNormalizado.includes(
+                  palabra
+                )
+            ) ||
+            (
+              nombre &&
+              textoNormalizado.includes(
+                nombre
+              )
+            )
+          );
+        }
+      );
+    }
+
+    if (temaMySQL) {
+      respuestaBot = {
+        id: Date.now() + 1,
+        texto:
+          temaMySQL.definicion,
+        esMio: false,
+
+        codigos:
+          temaMySQL.codigo
+            ? [
+                {
+                  titulo:
+                    temaMySQL.nombre ||
+                    'Ejemplo',
+                  cuerpo:
+                    temaMySQL.codigo,
+                  explicacion:
+                    temaMySQL.explicacion ||
+                    ''
+                }
+              ]
+            : null
+      };
+
+      setChat((anterior) => [
+        ...anterior,
+        respuestaBot
+      ]);
+
+      return;
+    }
+
+    // =================================
+    // 4. BUSCAR EN CEREBRO.JS
+    // =================================
+
+    let temaLocal = null;
+
+    if (categoriaActual) {
+      temaLocal = datosChat.find(
+        (item) =>
+          item.categoria ===
+            categoriaActual &&
+          obtenerPalabrasClave(
+            item
+          ).some((palabra) =>
+            textoNormalizado.includes(
+              palabra
+            )
+          )
+      );
+    }
+
+    if (!temaLocal) {
+      temaLocal = datosChat.find(
+        (item) =>
+          obtenerPalabrasClave(
+            item
+          ).some((palabra) =>
+            textoNormalizado.includes(
+              palabra
+            )
+          )
+      );
+    }
+
+    if (temaLocal) {
+      respuestaBot = {
+        ...temaLocal,
+        id: Date.now() + 1,
+        texto:
+          temaLocal.definicion,
+        esMio: false
+      };
+    }
+
+    setChat((anterior) => [
+      ...anterior,
+      respuestaBot
+    ]);
+  };
+
+  // =========================
+  // NAVEGACIÓN
+  // =========================
+
+  if (vista === 'registro') {
+    return (
+      <RegistroScreen
+        alRegistrar={
+          manejarRegistro
+        }
+        volver={() =>
+          setVista(
+            usuario?.rol ===
+              'maestro'
+              ? 'admin'
+              : 'login'
+          )
+        }
+      />
+    );
+  }
+
+  if (vista === 'admin') {
+    return (
+      <AdminPanel
+        usuarios={usuarios}
+        alCerrar={() =>
+          setVista('chat')
+        }
+        alEliminar={
+          eliminarUsuario
+        }
+        alAgregar={() =>
+          setVista('registro')
+        }
+        abrirTemas={() =>
+          setVista('temas')
+        }
+      />
+    );
+  }
+
+  if (vista === 'temas') {
+    return (
+      <TemasScreen
+        volver={async () => {
+          await cargarTemas();
+          setVista('admin');
+        }}
+      />
+    );
+  }
+
+  if (vista === 'chat') {
+    return (
+      <ChatScreen
+        usuario={usuario}
+        chat={chat}
+        mensaje={mensaje}
+        setMensaje={setMensaje}
+        alEnviar={manejarEnvio}
+        abrirAdmin={() =>
+          setVista('admin')
+        }
+        cerrarSesion={
+          cerrarSesion
+        }
+      />
+    );
+  }
 
   return (
-    <ImageBackground source={require('../../assets/images/fondo-servidores.jpg')} style={styles.fullBackground} blurRadius={10}>
-       <SafeAreaView style={styles.chatOverlay}>
-          <View style={styles.headerChatLargo}>
-             <View style={{flexDirection:'row', alignItems:'center'}}>
-               <View style={styles.badgeIconoCuadrado}><Text style={{fontSize:22}}>🎓</Text></View>
-               <View style={{marginLeft:10}}><Text style={styles.tituloAppHeader}>APOYO EDUCATIVO</Text><Text style={styles.subtituloAppHeader}>PROGRAMACIÓN</Text></View>
-             </View>
-             <View style={{flexDirection:'row', alignItems:'center'}}>
-                <View style={{alignItems:'flex-end', marginRight:15}}><Text style={styles.rolHeader}>{usuario?.rol?.toUpperCase()}</Text><Text style={styles.nombreHeader}>{usuario?.nombre}</Text></View>
-                {usuario?.rol === 'maestro' && <TouchableOpacity onPress={() => setVista('admin')} style={[styles.btnCerrarSesion, {backgroundColor: '#38bdf8', marginRight:8}]}><Text style={styles.btnCerrarSesionTexto}>ADMIN</Text></TouchableOpacity>}
-                <TouchableOpacity onPress={() => {setUsuario(null); setVista('login');}} style={styles.btnCerrarSesion}><Text style={styles.btnCerrarSesionTexto}>SALIR</Text></TouchableOpacity>
-             </View>
-          </View>
-          <FlatList ref={flatListRef} data={chat} extraData={chat} keyExtractor={i => i.id.toString()} renderItem={({ item }) => (
-            <View style={[styles.burbuja, item.esMio ? styles.mio : styles.bot]}>
-              <Text style={{color:'#fff', fontSize:15}}>{item.texto}</Text>
-              {item.codigos?.map((c, i) => <CajaDeCodigo key={i} titulo={c.titulo} codigo={c.cuerpo} explicacion={c.explicacion} />)}
-            </View>
-          )} />
-          <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":"height"} style={styles.inputArea}>
-            <View style={styles.inputWrapper}>
-              <TextInput style={styles.input} value={mensaje} onChangeText={setMensaje} placeholder="Escribe tu duda..." placeholderTextColor="#64748b"/>
-              <TouchableOpacity onPress={manejarEnvio}><Text style={{fontSize:22, color:'#e91e63'}}>➤</Text></TouchableOpacity>
-            </View>
-          </KeyboardAvoidingView>
-       </SafeAreaView>
-    </ImageBackground>
+    <LoginScreen
+      alIniciarSesion={
+        manejarLogin
+      }
+      irARegistro={() =>
+        setVista('registro')
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  fullBackground: { flex: 1, width: '100%', height: '100%' },
-  overlay: { flex: 1, backgroundColor: 'rgba(8, 28, 52, 0.85)', justifyContent: 'center', alignItems: 'center' },
-  chatOverlay: { flex: 1, backgroundColor: 'rgba(8, 28, 52, 0.7)' },
-  centerScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  glassBoxRegistro: { width: '100%', maxWidth: 400, padding: 25, backgroundColor: 'rgba(30, 41, 59, 0.95)', borderRadius: 15, borderWidth: 2, borderColor: '#38bdf8' },
-  glassBoxLogin: { width: 380, padding: 30, backgroundColor: 'rgba(30, 41, 59, 0.9)', borderRadius: 15, borderWidth: 1, borderColor: '#38bdf8' },
-  authMainTitle: { fontSize: 36, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 20 },
-  authTituloLogin: { fontSize: 38, fontWeight: 'bold', color: '#fff', marginBottom: 20 },
-  labelInput: { color: '#fff', fontSize: 13, fontWeight: 'bold', marginTop: 10, marginBottom: 5 },
-  authInput: { backgroundColor: '#fff', borderRadius: 8, padding: 12, color: '#000', fontSize: 16 },
-  rolSelectorNeon: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 10, padding: 5, marginBottom: 15 },
-  rolBtn: { flex: 1, padding: 12, alignItems: 'center', borderRadius: 8 },
-  rolBtnActivo: { backgroundColor: '#5856d6' },
-  rolTexto: { color: '#fff', fontWeight: 'bold' },
-  btnAzulNeon: { backgroundColor: '#5856d6', padding: 18, borderRadius: 10, alignItems: 'center', marginTop: 20 },
-  btnFucsiaNeon: { backgroundColor: '#e91e63', padding: 18, borderRadius: 10, alignItems: 'center', marginTop: 25 },
-  btnTextoBlanco: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  linkTexto: { color: '#38bdf8', fontWeight: 'bold', textAlign: 'center' },
-  headerChatLargo: { width: '100%', padding: 20, backgroundColor: 'rgba(15, 23, 42, 0.9)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#38bdf8', paddingTop: 40 },
-  badgeIconoCuadrado: { backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  tituloAppHeader: { color: '#fff', fontWeight: '900', fontSize: 16 },
-  subtituloAppHeader: { color: '#38bdf8', fontSize: 11, fontWeight: 'bold' },
-  rolHeader: { color: '#38bdf8', fontSize: 10, fontWeight: '900' },
-  nombreHeader: { color: '#fff', fontWeight: 'bold', fontSize: 15, textTransform: 'uppercase' },
-  btnCerrarSesion: { backgroundColor: '#ef4444', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 8 },
-  btnCerrarSesionTexto: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  itemUsuario: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: 'rgba(56, 189, 248, 0.2)' },
-  btnEliminar: { backgroundColor: '#ef4444', padding: 10, borderRadius: 8 },
-  bloqueCodigo: { marginTop: 15, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#38bdf8' },
-  pestanaCodigo: { backgroundColor: '#0f172a', padding: 8 },
-  tituloCodigo: { color: '#38bdf8', fontSize: 11, fontWeight: 'bold' },
-  cajaNegra: { backgroundColor: '#020617', padding: 15 },
-  textoCodigo: { color: '#a5b4fc', fontFamily: Platform.OS === 'web' ? 'Courier' : 'monospace', fontSize: 13 },
-  notaPie: { backgroundColor: 'rgba(255,255,255,0.05)', padding: 10, borderLeftWidth: 4, borderLeftColor: '#38bdf8' },
-  explicacionCodigo: { color: '#fff', fontSize: 12, opacity: 0.9 },
-  burbuja: { padding: 15, borderRadius: 18, marginVertical: 8, maxWidth: '85%' },
-  mio: { alignSelf: 'flex-end', backgroundColor: '#e91e63' },
-  bot: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  inputArea: { padding: 15, backgroundColor: 'rgba(0,0,0,0.2)' },
-  inputWrapper: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: 30, paddingHorizontal: 20, alignItems: 'center', height: 50 },
-  input: { flex: 1, color: '#000' },
-  heroLayout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%', paddingHorizontal: '5%' },
-  heroSide: { flex: 1, maxWidth: 450, paddingRight: 30 },
-  heroTitulo: { fontSize: 32, fontWeight: '900', color: '#fff' },
-  heroSub: { color: '#cbd5e1', fontSize: 16, marginTop: 10 }
-});
